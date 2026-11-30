@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}日志 - {{ task.name }}{% endblock %}
+{% block title %}{{ t('logs.title') }} - {{ task.name }}{% endblock %}
 {% block content %}
 <div class="page-head">
-    <h1>同步日志：{{ task.name }}</h1>
+    <h1>{{ t('logs.h1', name=task.name) }}</h1>
     <div class="head-actions">
-        <a class="btn" href="{{ url_for('index') }}">返回列表</a>
-        <form method="post" action="{{ url_for('clear_logs', task_id=task.id) }}" onsubmit="return confirm('确定清空日志？');">
-            <button class="btn btn-danger" type="submit">清空日志</button>
+        <a class="btn" href="{{ url_for('index') }}">{{ t('logs.back') }}</a>
+        <form method="post" action="{{ url_for('clear_logs', task_id=task.id) }}" onsubmit="return confirm('{{ t('logs.clear_confirm') }}');">
+            <button class="btn btn-danger" type="submit">{{ t('logs.clear') }}</button>
         </form>
     </div>
 </div>

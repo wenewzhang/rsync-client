@@ -3,6 +3,8 @@ import os
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from .i18n import t
+
 
 class SyncScheduler:
     def __init__(self, db, runner):
@@ -52,5 +54,5 @@ def validate_cron(expression):
     try:
         CronTrigger.from_crontab(expression)
     except (ValueError, TypeError) as exc:
-        return " Cron 表达式无效：{}".format(exc)
+        return t("flash.cron_invalid", error=exc)
     return None

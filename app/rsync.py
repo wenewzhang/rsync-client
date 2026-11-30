@@ -5,6 +5,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
+from .i18n import t
+
 
 class TaskRunner:
     def __init__(self, db, log_dir, secrets_dir, sync_root, ssh_keys=None):
@@ -128,7 +130,7 @@ class TaskRunner:
     def read_log(self, task_id, tail=500):
         path = self._log_path(task_id)
         if not os.path.exists(path):
-            return "暂无日志。\n"
+            return t("logs.empty") + "\n"
         with open(path, "r", errors="replace") as handle:
             lines = handle.readlines()
         return "".join(lines[-tail:])
@@ -147,7 +149,7 @@ class TaskRunner:
         if not lock.acquire(blocking=False):
             self._append_log(
                 task_id,
-                "[{}] 跳过执行：上一次任务仍在运行。\n".format(datetime.now().isoformat(timespec="seconds")),
+                t("log.skipped", time=datetime.now().isoformat(timespec="seconds")) + "\n",
             )
             return False
 
@@ -165,13 +167,14 @@ class TaskRunner:
             ):
                 self._append_log(
                     task_id,
-                    "警告：所选 SSH 密钥“{}”已不存在，本次将使用 ssh 默认密钥。\n".format(
-                        task["ssh_key"]
-                    ),
+                    t("log.ssh_key_missing", name=task["ssh_key"]) + "\n",
                 )
 
             started = datetime.now().isoformat(timespec="seconds")
-            self._append_log(task_id, "\n===== {} 开始同步 =====\n命令: {}\n".format(started, shlex.join(command)))
+            self._append_log(
+                task_id,
+                "\n" + t("log.start", time=started, command=shlex.join(command)) + "\n",
+            )
 
             completed = subprocess.run(
                 command,
@@ -191,25 +194,24 @@ class TaskRunner:
             if code == 5:
                 self._append_log(
                     task_id,
-                    "认证失败排查：当前使用的用户名是“{}”。请确认它与 rsync-server WebUI 中"
-                    "“rsync 访问凭据”的用户名/密码一致；daemon 模式的密码字段只需填写密码本身"
-                    "（不要写成 user:password）。若服务端刚在 WebUI 改过用户名，需重启 rsync-server "
-                    "容器让 rsyncd 重新加载 auth users。\n".format(
-                        task.get("username") or "(匿名)"
-                    ),
+                    t(
+                        "log.auth_hint",
+                        username=task.get("username") or t("index.anonymous"),
+                    )
+                    + "\n",
                 )
             self._append_log(
                 task_id,
-                "===== 结束，退出码 {}，状态 {} =====\n".format(code, status),
+                t("log.finished", code=code, status=status) + "\n",
             )
             self.db.record_run(task_id, status)
             return status == "success"
         except subprocess.TimeoutExpired as exc:
-            self._append_log(task_id, "同步超时：{}\n".format(exc))
+            self._append_log(task_id, t("log.timeout", error=exc) + "\n")
             self.db.record_run(task_id, "failed")
             return False
         except Exception as exc:
-            self._append_log(task_id, "执行异常：{}\n".format(exc))
+            self._append_log(task_id, t("log.exception", error=exc) + "\n")
             self.db.record_run(task_id, "failed")
             return False
         finally:

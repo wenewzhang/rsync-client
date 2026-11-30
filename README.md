@@ -10,6 +10,7 @@
 - 每次同步的命令与输出写入日志文件，可在 WebUI 在线查看 / 清空
 - 支持 rsync daemon（`rsync://`）与 rsync over SSH 两种模式
 - 可在 WebUI 中保存 SSH 私钥（0600 权限），SSH 模式任务自动带上 `-i` 与端口参数
+- WebUI 支持中文 / 英文切换（右上角“中文 / English”按钮，选择保存在浏览器会话及 `data/lang.json` 中，重启后保留）
 
 ## 快速开始
 
@@ -47,6 +48,7 @@ volumes:
 │   └── static/         # 样式
 └── data/               # 持久化数据（勿提交）
     ├── admin.json      # 管理员账号
+    ├── lang.json       # WebUI 语言偏好（zh / en）
     ├── tasks.db        # 任务数据库
     ├── logs/           # 同步日志 task-<id>.log
     ├── secrets/        # 临时 rsync 密码文件

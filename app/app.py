@@ -4,6 +4,7 @@ import re
 from flask import (
     Flask,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -14,9 +15,27 @@ from flask import (
 
 from .auth import AdminStore
 from .db import Database
+from .i18n import (
+    DEFAULT_LANG,
+    LANG_LABELS,
+    SUPPORTED_LANGS,
+    configure,
+    current_lang,
+    global_lang,
+    set_global_lang,
+    t,
+)
 from .rsync import TaskRunner
 from .scheduler import SyncScheduler, validate_cron
 from .ssh_keys import SSHKeyStore
+
+
+def _reset_session():
+    """清空会话但保留语言选择。"""
+    lang = session.get("lang", DEFAULT_LANG)
+    session.clear()
+    if lang in SUPPORTED_LANGS:
+        session["lang"] = lang
 
 
 def _int(value, default):
@@ -56,18 +75,18 @@ def _form_to_task(form, sync_root):
 def _validate(task, ssh_keys=None):
     errors = []
     if not task["name"]:
-        errors.append("任务名称不能为空。")
+        errors.append(t("flash.task_name_required"))
     if not task["host"]:
-        errors.append("远程主机不能为空。")
+        errors.append(t("flash.host_required"))
     if task["mode"] == "daemon" and not task["module"]:
-        errors.append("daemon 模式下模块名不能为空。")
+        errors.append(t("flash.module_required"))
     if task["mode"] == "ssh" and not task["remote_path"]:
-        errors.append("SSH 模式下远程路径不能为空。")
+        errors.append(t("flash.remote_path_required"))
     if task["mode"] == "ssh" and task["ssh_key"] and ssh_keys is not None:
         if not ssh_keys.path_of(task["ssh_key"]):
-            errors.append("所选 SSH 密钥不存在，请重新选择。")
+            errors.append(t("flash.ssh_key_missing"))
     if not task["local_path"]:
-        errors.append("本地保存目录不能为空。")
+        errors.append(t("flash.local_path_required"))
     cron_error = validate_cron(task["schedule"])
     if cron_error:
         errors.append(cron_error)
@@ -84,6 +103,7 @@ def create_app():
     secrets_dir = os.path.join(data_dir, "secrets")
     sync_root = os.path.join(data_dir, "sync")
 
+    configure(data_dir)
     db = Database(os.path.join(data_dir, "tasks.db"))
     ssh_keys = SSHKeyStore(data_dir)
     runner = TaskRunner(db, log_dir, secrets_dir, sync_root, ssh_keys)
@@ -102,11 +122,22 @@ def create_app():
 
     @app.context_processor
     def inject_admin():
-        return {"admin_user": session.get("admin_user")}
+        return {
+            "admin_user": session.get("admin_user"),
+            "t": t,
+            "lang": current_lang(),
+            "languages": SUPPORTED_LANGS,
+            "lang_labels": LANG_LABELS,
+        }
+
+    @app.before_request
+    def set_language():
+        lang = session.get("lang") or global_lang()
+        g.lang = lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
 
     @app.before_request
     def require_login():
-        if request.endpoint in ("setup", "login", "health", "static", "favicon"):
+        if request.endpoint in ("setup", "login", "health", "static", "favicon", "set_language"):
             return None
         if not admin.exists():
             return redirect(url_for("setup"))
@@ -119,6 +150,16 @@ def create_app():
     def favicon():
         return "", 204
 
+    @app.route("/language/<lang>", methods=["POST"])
+    def set_language(lang):
+        if lang in SUPPORTED_LANGS:
+            session["lang"] = lang
+            set_global_lang(lang)
+        target = request.form.get("next") or request.referrer or url_for("index")
+        if not target.startswith("/") or target.startswith("//"):
+            target = url_for("index")
+        return redirect(target)
+
     @app.route("/setup", methods=["GET", "POST"])
     def setup():
         if admin.exists():
@@ -128,16 +169,16 @@ def create_app():
             password = request.form.get("password") or ""
             confirm = request.form.get("confirm") or ""
             if not username:
-                flash("管理员用户名不能为空。", "error")
+                flash(t("flash.admin_user_required"), "error")
             elif len(password) < 6:
-                flash("管理员密码至少需要 6 位。", "error")
+                flash(t("flash.setup_password_short"), "error")
             elif password != confirm:
-                flash("两次输入的密码不一致。", "error")
+                flash(t("flash.setup_password_mismatch"), "error")
             else:
                 admin.save(username, password)
-                session.clear()
+                _reset_session()
                 session["admin_user"] = username
-                flash("管理员账号已创建，欢迎使用。", "success")
+                flash(t("flash.admin_created"), "success")
                 return redirect(url_for("index"))
         return render_template("setup.html")
 
@@ -149,9 +190,9 @@ def create_app():
             username = (request.form.get("username") or "").strip()
             password = request.form.get("password") or ""
             if not admin.check(username, password):
-                flash("用户名或密码错误。", "error")
+                flash(t("flash.login_failed"), "error")
             else:
-                session.clear()
+                _reset_session()
                 session["admin_user"] = admin.username()
                 target = request.args.get("next", "")
                 if not target.startswith("/") or target.startswith("//"):
@@ -161,8 +202,8 @@ def create_app():
 
     @app.route("/logout")
     def logout():
-        session.clear()
-        flash("已退出登录。", "success")
+        _reset_session()
+        flash(t("flash.logged_out"), "success")
         return redirect(url_for("login"))
 
     @app.route("/account", methods=["GET", "POST"])
@@ -173,18 +214,18 @@ def create_app():
             password = request.form.get("password") or ""
             confirm = request.form.get("confirm") or ""
             if not admin.check(session.get("admin_user", ""), current):
-                flash("当前密码错误。", "error")
+                flash(t("flash.current_password_wrong"), "error")
             elif not username:
-                flash("管理员用户名不能为空。", "error")
+                flash(t("flash.admin_user_required"), "error")
             elif len(password) < 6:
-                flash("新密码至少需要 6 位。", "error")
+                flash(t("flash.new_password_short"), "error")
             elif password != confirm:
-                flash("两次输入的新密码不一致。", "error")
+                flash(t("flash.new_password_mismatch"), "error")
             else:
                 admin.save(username, password)
-                session.clear()
+                _reset_session()
                 session["admin_user"] = username
-                flash("管理员账号已更新。", "success")
+                flash(t("flash.account_updated"), "success")
                 return redirect(url_for("index"))
         return render_template("account.html")
 
@@ -194,9 +235,9 @@ def create_app():
             if request.form.get("action") == "delete":
                 name = (request.form.get("name") or "").strip()
                 if ssh_keys.delete(name):
-                    flash("SSH 密钥“{}”已删除。".format(name), "success")
+                    flash(t("flash.ssh_key_deleted", name=name), "success")
                 else:
-                    flash("SSH 密钥不存在。", "error")
+                    flash(t("flash.ssh_key_not_found"), "error")
             else:
                 name = request.form.get("name") or ""
                 private_key = request.form.get("private_key") or ""
@@ -205,8 +246,10 @@ def create_app():
                     flash(error, "error")
                 else:
                     flash(
-                        "SSH 密钥“{}”已保存，指纹：{}。".format(
-                            key["name"], key["fingerprint"] or "无法识别"
+                        t(
+                            "flash.ssh_key_saved",
+                            name=key["name"],
+                            fingerprint=key["fingerprint"] or t("ssh.fingerprint_unknown"),
                         ),
                         "success",
                     )
@@ -252,7 +295,7 @@ def create_app():
                 )
             created = db.create_task(task)
             scheduler.reload()
-            flash("任务“{}”已创建。".format(created["name"]), "success")
+            flash(t("flash.task_created", name=created["name"]), "success")
             return redirect(url_for("index"))
         return render_template(
             "task_form.html",
@@ -274,7 +317,7 @@ def create_app():
     def edit_task(task_id):
         task = db.get_task(task_id)
         if not task:
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         if request.method == "POST":
             updated = _form_to_task(request.form, sync_root)
@@ -291,7 +334,7 @@ def create_app():
                 )
             db.update_task(task_id, updated)
             scheduler.reload()
-            flash("任务已更新。", "success")
+            flash(t("flash.task_updated"), "success")
             return redirect(url_for("index"))
         view = dict(task)
         view["password"] = ""
@@ -303,41 +346,41 @@ def create_app():
     def delete_task(task_id):
         task = db.get_task(task_id)
         if not task:
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         db.delete_task(task_id)
         runner.forget(task_id)
         scheduler.reload()
-        flash("任务“{}”已删除。".format(task["name"]), "success")
+        flash(t("flash.task_deleted", name=task["name"]), "success")
         return redirect(url_for("index"))
 
     @app.route("/task/<int:task_id>/toggle", methods=["POST"])
     def toggle_task(task_id):
         task = db.get_task(task_id)
         if not task:
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         enabled = not bool(task["enabled"])
         db.set_enabled(task_id, enabled)
         scheduler.reload()
-        flash("任务已{}。".format("启用" if enabled else "停用"), "success")
+        flash(t("flash.task_enabled" if enabled else "flash.task_disabled"), "success")
         return redirect(url_for("index"))
 
     @app.route("/task/<int:task_id>/run", methods=["POST"])
     def run_task(task_id):
         task = db.get_task(task_id)
         if not task:
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         runner.submit(task_id)
-        flash("任务“{}”已加入执行队列。".format(task["name"]), "success")
+        flash(t("flash.task_queued", name=task["name"]), "success")
         return redirect(url_for("index"))
 
     @app.route("/task/<int:task_id>/logs")
     def task_logs(task_id):
         task = db.get_task(task_id)
         if not task:
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         return render_template(
             "logs.html", task=task, content=runner.read_log(task_id)
@@ -346,10 +389,10 @@ def create_app():
     @app.route("/task/<int:task_id>/logs/clear", methods=["POST"])
     def clear_logs(task_id):
         if not db.get_task(task_id):
-            flash("任务不存在。", "error")
+            flash(t("flash.task_not_found"), "error")
             return redirect(url_for("index"))
         runner.clear_log(task_id)
-        flash("日志已清空。", "success")
+        flash(t("flash.logs_cleared"), "success")
         return redirect(url_for("task_logs", task_id=task_id))
 
     return app

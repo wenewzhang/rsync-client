@@ -1,23 +1,23 @@
 {% extends "base.html" %}
-{% block title %}首次设置 - Rsync 同步管理{% endblock %}
+{% block title %}{{ t('setup.title') }} - {{ t('app.title') }}{% endblock %}
 {% block content %}
 <div class="auth-card card">
-    <h1>首次设置</h1>
-    <p class="muted">为管理界面创建管理员账号。密码将以加盐哈希方式保存。</p>
+    <h1>{{ t('setup.title') }}</h1>
+    <p class="muted">{{ t('setup.hint') }}</p>
     <form method="post" class="auth-form">
         <div class="field">
-            <label for="username">管理员用户名</label>
+            <label for="username">{{ t('setup.admin_user') }}</label>
             <input id="username" name="username" value="" required autofocus autocomplete="username">
         </div>
         <div class="field">
-            <label for="password">管理员密码（至少 6 位）</label>
+            <label for="password">{{ t('setup.admin_password') }}</label>
             <input id="password" name="password" type="password" required minlength="6" autocomplete="new-password">
         </div>
         <div class="field">
-            <label for="confirm">确认密码</label>
+            <label for="confirm">{{ t('setup.confirm') }}</label>
             <input id="confirm" name="confirm" type="password" required minlength="6" autocomplete="new-password">
         </div>
-        <button class="btn btn-primary" type="submit">创建管理员</button>
+        <button class="btn btn-primary" type="submit">{{ t('setup.submit') }}</button>
     </form>
 </div>
 {% endblock %}

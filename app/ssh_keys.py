@@ -6,6 +6,8 @@ import shlex
 import subprocess
 from datetime import datetime
 
+from .i18n import t
+
 
 KEY_HEADER_RE = re.compile(
     r"-----BEGIN (?:OPENSSH |RSA |DSA |EC |ENCRYPTED )?PRIVATE KEY-----"
@@ -75,11 +77,11 @@ class SSHKeyStore:
     def validate(private_key):
         text = (private_key or "").strip()
         if not text:
-            return "私钥内容不能为空。"
+            return t("sshkey.private_key_required")
         if not KEY_HEADER_RE.search(text):
-            return "不是有效的 SSH 私钥：应以 “-----BEGIN ... PRIVATE KEY-----” 开头。"
+            return t("sshkey.invalid")
         if "-----END " not in text:
-            return "私钥内容不完整：缺少结束标记。"
+            return t("sshkey.incomplete")
         return None
 
     def _fingerprint(self, path):
@@ -103,7 +105,7 @@ class SSHKeyStore:
     def save(self, name, private_key):
         name = (name or "").strip()
         if not name:
-            return None, "密钥名称不能为空。"
+            return None, t("flash.ssh_key_name_required")
         error = self.validate(private_key)
         if error:
             return None, error

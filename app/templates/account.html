@@ -1,27 +1,27 @@
 {% extends "base.html" %}
-{% block title %}账号设置 - Rsync 同步管理{% endblock %}
+{% block title %}{{ t('account.title') }} - {{ t('app.title') }}{% endblock %}
 {% block content %}
 <div class="auth-card card">
-    <h1>账号设置</h1>
-    <p class="muted">修改 WebUI 管理员的用户名与密码。</p>
+    <h1>{{ t('account.title') }}</h1>
+    <p class="muted">{{ t('account.hint') }}</p>
     <form method="post" class="auth-form">
         <div class="field">
-            <label for="current_password">当前密码</label>
+            <label for="current_password">{{ t('account.current') }}</label>
             <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
         </div>
         <div class="field">
-            <label for="username">新用户名</label>
+            <label for="username">{{ t('account.new_user') }}</label>
             <input id="username" name="username" value="{{ admin_user or '' }}" required autocomplete="username">
         </div>
         <div class="field">
-            <label for="password">新密码（至少 6 位）</label>
+            <label for="password">{{ t('account.new_password') }}</label>
             <input id="password" name="password" type="password" required minlength="6" autocomplete="new-password">
         </div>
         <div class="field">
-            <label for="confirm">确认新密码</label>
+            <label for="confirm">{{ t('account.confirm') }}</label>
             <input id="confirm" name="confirm" type="password" required minlength="6" autocomplete="new-password">
         </div>
-        <button class="btn btn-primary" type="submit">保存</button>
+        <button class="btn btn-primary" type="submit">{{ t('account.submit') }}</button>
     </form>
 </div>
 {% endblock %}

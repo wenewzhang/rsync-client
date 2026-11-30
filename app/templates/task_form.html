@@ -1,93 +1,93 @@
 {% extends "base.html" %}
-{% block title %}{{ '编辑任务' if editing else '新建任务' }} - Rsync 同步管理{% endblock %}
+{% block title %}{{ t('task.edit_title') if editing else t('task.new_title') }} - {{ t('app.title') }}{% endblock %}
 {% block content %}
 <div class="page-head">
-    <h1>{{ '编辑任务' if editing else '新建任务' }}</h1>
-    <a class="btn" href="{{ url_for('index') }}">返回列表</a>
+    <h1>{{ t('task.edit_title') if editing else t('task.new_title') }}</h1>
+    <a class="btn" href="{{ url_for('index') }}">{{ t('task.back') }}</a>
 </div>
 
 <div class="card">
 <form method="post" class="form-grid">
     <div class="field full">
-        <label for="name">任务名称 *</label>
+        <label for="name">{{ t('task.name') }}</label>
         <input id="name" name="name" value="{{ task.name or '' }}" required>
     </div>
 
     <div class="field">
-        <label for="mode">同步模式</label>
+        <label for="mode">{{ t('task.mode') }}</label>
         <select id="mode" name="mode">
-            <option value="daemon" {% if task.mode == 'daemon' %}selected{% endif %}>Rsync Daemon (rsync://)</option>
-            <option value="ssh" {% if task.mode == 'ssh' %}selected{% endif %}>SSH (需配置密钥)</option>
+            <option value="daemon" {% if task.mode == 'daemon' %}selected{% endif %}>{{ t('task.mode_daemon') }}</option>
+            <option value="ssh" {% if task.mode == 'ssh' %}selected{% endif %}>{{ t('task.mode_ssh') }}</option>
         </select>
     </div>
     <div class="field">
-        <label for="schedule">定时计划 (Cron)</label>
+        <label for="schedule">{{ t('task.schedule') }}</label>
         <input id="schedule" name="schedule" value="{{ task.schedule or '' }}" placeholder="0 2 * * *">
-        <small>5 段格式：分 时 日 月 星期；留空为仅手动执行</small>
+        <small>{{ t('task.schedule_hint') }}</small>
     </div>
 
     <div class="field">
-        <label for="host">远程主机 *</label>
+        <label for="host">{{ t('task.host') }}</label>
         <input id="host" name="host" value="{{ task.host or '' }}" placeholder="192.168.1.10" required>
     </div>
     <div class="field mode-daemon">
-        <label for="port">端口 (Daemon)</label>
+        <label for="port">{{ t('task.port') }}</label>
         <input id="port" name="port" type="number" value="{{ task.port or 873 }}">
     </div>
     <div class="field mode-daemon">
-        <label for="module">模块名 (Daemon) *</label>
+        <label for="module">{{ t('task.module') }}</label>
         <input id="module" name="module" value="{{ task.module or '' }}" placeholder="share">
     </div>
     <div class="field">
-        <label for="remote_path">远程路径</label>
-        <input id="remote_path" name="remote_path" value="{{ task.remote_path or '' }}" placeholder="模块内子目录 / SSH 绝对路径">
+        <label for="remote_path">{{ t('task.remote_path') }}</label>
+        <input id="remote_path" name="remote_path" value="{{ task.remote_path or '' }}" placeholder="{{ t('task.remote_path_ph') }}">
     </div>
     <div class="field">
-        <label for="username">用户名</label>
+        <label for="username">{{ t('task.username') }}</label>
         <input id="username" name="username" value="{{ task.username or '' }}" autocomplete="off">
     </div>
     <div class="field mode-daemon">
-        <label for="password">密码 (Daemon)</label>
-        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="{{ '留空则不修改' if editing else '可留空（匿名）' }}">
+        <label for="password">{{ t('task.password') }}</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="{{ t('task.password_keep') if editing else t('task.password_optional') }}">
     </div>
     <div class="field mode-ssh">
-        <label for="ssh_key">SSH 私钥</label>
+        <label for="ssh_key">{{ t('task.ssh_key') }}</label>
         <select id="ssh_key" name="ssh_key">
-            <option value="">使用 ssh 默认密钥</option>
+            <option value="">{{ t('task.ssh_key_default') }}</option>
             {% for key in ssh_keys %}
                 <option value="{{ key.name }}" {% if task.ssh_key == key.name %}selected{% endif %}>{{ key.name }}{% if key.fingerprint %} · {{ key.fingerprint }}{% endif %}</option>
             {% endfor %}
         </select>
-        <small>密钥在“SSH 密钥”设置页保存；留空则使用 ssh 默认密钥</small>
+        <small>{{ t('task.ssh_key_hint') }}</small>
     </div>
     <div class="field mode-ssh">
-        <label for="ssh_port">SSH 端口</label>
+        <label for="ssh_port">{{ t('task.ssh_port') }}</label>
         <input id="ssh_port" name="ssh_port" type="number" value="{{ task.ssh_port or 22 }}">
     </div>
 
     <div class="field full">
-        <label for="local_path">本地保存目录</label>
+        <label for="local_path">{{ t('task.local_path') }}</label>
         <input id="local_path" name="local_path" value="{{ task.local_path or '' }}" placeholder="/data/sync/mydata">
-        <small>容器内路径，需通过卷映射到宿主机；留空则自动生成</small>
+        <small>{{ t('task.local_path_hint') }}</small>
     </div>
     <div class="field full">
-        <label for="extra_options">额外 rsync 参数</label>
+        <label for="extra_options">{{ t('task.extra') }}</label>
         <input id="extra_options" name="extra_options" value="{{ task.extra_options or '' }}" placeholder="--exclude=*.tmp --bwlimit=1000">
     </div>
     <div class="field">
-        <label for="timeout">超时（秒）</label>
+        <label for="timeout">{{ t('task.timeout') }}</label>
         <input id="timeout" name="timeout" type="number" value="{{ task.timeout or 3600 }}">
     </div>
 
     <div class="field full checks">
-        <label><input type="checkbox" name="compress" value="1" {% if task.compress %}checked{% endif %}> 启用压缩</label>
-        <label><input type="checkbox" name="delete_extraneous" value="1" {% if task.delete_extraneous %}checked{% endif %}> 删除目标端多余文件 (--delete)</label>
-        <label><input type="checkbox" name="enabled" value="1" {% if task.enabled or not editing %}checked{% endif %}> 启用任务</label>
+        <label><input type="checkbox" name="compress" value="1" {% if task.compress %}checked{% endif %}> {{ t('task.compress') }}</label>
+        <label><input type="checkbox" name="delete_extraneous" value="1" {% if task.delete_extraneous %}checked{% endif %}> {{ t('task.delete_extraneous') }}</label>
+        <label><input type="checkbox" name="enabled" value="1" {% if task.enabled or not editing %}checked{% endif %}> {{ t('task.enabled') }}</label>
     </div>
 
     <div class="field full actions">
-        <button class="btn btn-primary" type="submit">保存</button>
-        <a class="btn" href="{{ url_for('index') }}">取消</a>
+        <button class="btn btn-primary" type="submit">{{ t('task.save') }}</button>
+        <a class="btn" href="{{ url_for('index') }}">{{ t('task.cancel') }}</a>
     </div>
 </form>
 </div>

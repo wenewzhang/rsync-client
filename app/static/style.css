@@ -29,6 +29,20 @@ a { color: var(--primary); text-decoration: none; }
 .topbar nav a { color: #cfd8e3; margin-left: 20px; }
 .topbar nav a:hover { color: #fff; }
 .nav-user { color: #fff; margin-left: 20px; font-weight: 600; }
+.lang-switch { display: inline-flex; margin-left: 20px; gap: 4px; vertical-align: middle; }
+.lang-switch form { margin: 0; }
+.lang-btn {
+    background: transparent;
+    border: 1px solid #45586c;
+    color: #cfd8e3;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-size: 12px;
+    cursor: pointer;
+    line-height: 1.4;
+}
+.lang-btn:hover { color: #fff; border-color: #7c90a5; }
+.lang-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 .container { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
 .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .page-head h1 { font-size: 22px; margin: 0; }
