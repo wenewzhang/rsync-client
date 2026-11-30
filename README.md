@@ -9,6 +9,7 @@
 - 每个任务可配置 Cron 定时计划，由内置调度器自动执行
 - 每次同步的命令与输出写入日志文件，可在 WebUI 在线查看 / 清空
 - 支持 rsync daemon（`rsync://`）与 rsync over SSH 两种模式
+- 可在 WebUI 中保存 SSH 私钥（0600 权限），SSH 模式任务自动带上 `-i` 与端口参数
 
 ## 快速开始
 
@@ -49,6 +50,9 @@ volumes:
     ├── tasks.db        # 任务数据库
     ├── logs/           # 同步日志 task-<id>.log
     ├── secrets/        # 临时 rsync 密码文件
+    ├── ssh/            # WebUI 保存的 SSH 私钥
+    │   ├── keys.json   # 密钥名称/指纹索引（不含私钥内容）
+    │   └── keys/       # 私钥文件，权限 0600
     └── sync/           # 默认本地保存目录
 ```
 
@@ -85,15 +89,24 @@ rsync -a --compress --port=873 --password-file=/data/secrets/task-1.pass \
 
 ### 方式二：rsync over SSH
 
-如果 rsync-server 通过 SSH（默认 2222 端口）访问，并使用生成的 ed25519 证书：
+私钥可以直接在 WebUI 中保存，无需再手动复制密钥文件到挂载目录：
 
-1. 从 rsync-server WebUI 下载私钥（`.key`），放到客户端挂载目录，例如 `./data/sync/keys/id_ed25519`（权限 600）。
-2. 新建任务，同步模式选 **SSH**，填写主机、远程路径（如 `/data/`）、用户名。
-3. 在“额外 rsync 参数”中指定私钥与端口，例如：
+1. 从 rsync-server WebUI 下载私钥（`.key` 文件）。
+2. 在客户端 WebUI 顶部导航进入 **SSH 密钥** → 填写名称并粘贴完整私钥文本 → 保存。
+   私钥以 0600 权限写入 `/data/ssh/keys/`，页面只显示名称和指纹，不会再次回显私钥内容。
+   定时同步请使用**无口令（passphrase）**的私钥，否则 SSH 会等待交互输入导致任务失败。
+3. 新建任务，同步模式选 **SSH**，填写远程主机、用户名、远程路径（如 `/data/`），
+   在 **SSH 私钥** 中选择刚保存的密钥，并填写 **SSH 端口**（rsync-server 默认为 `2222`，普通 SSH 为 `22`）。
+4. 保存后无需在“额外 rsync 参数”中手写 `-e`，客户端会自动生成类似下面的命令：
 
+```bash
+rsync -a --compress --timeout=3600 \
+  -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 2222 -i /data/ssh/keys/<密钥文件>" \
+  user@192.168.1.10:/data/ /data/sync/shared
 ```
--e "ssh -p 2222 -i /data/sync/keys/id_ed25519 -o StrictHostKeyChecking=no"
-```
+
+> SSH 模式下，“额外 rsync 参数”中的 `-e` / `--rsh` 会被自动忽略，避免与上述配置冲突；
+> 端口请在任务的“SSH 端口”字段中填写（Daemon 模式下该字段仍用于 rsync 的 `--port`）。
 
 ## Cron 定时计划
 

@@ -7,11 +7,12 @@ from datetime import datetime
 
 
 class TaskRunner:
-    def __init__(self, db, log_dir, secrets_dir, sync_root):
+    def __init__(self, db, log_dir, secrets_dir, sync_root, ssh_keys=None):
         self.db = db
         self.log_dir = log_dir
         self.secrets_dir = secrets_dir
         self.sync_root = sync_root
+        self.ssh_keys = ssh_keys
         self._locks = {}
         self._locks_guard = threading.Lock()
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sync")
@@ -38,16 +39,18 @@ class TaskRunner:
         host = str(task.get("host") or "").strip()
         username = str(task.get("username") or "").strip()
         auth = "{}@{}".format(username, host) if username else host
-        remote_path = str(task.get("remote_path") or "").strip().lstrip("/")
+        remote_path = str(task.get("remote_path") or "").strip()
         mode = task.get("mode") or "daemon"
 
         if mode == "ssh":
+            # SSH 模式保留开头的 "/"，表示服务端绝对路径
             target = "{}:{}".format(auth, remote_path) if remote_path else auth
         else:
             module = str(task.get("module") or "").strip().strip("/")
             target = "{}::{}".format(auth, module)
-            if remote_path:
-                target = "{}/{}".format(target, remote_path)
+            relative = remote_path.strip("/")
+            if relative:
+                target = "{}/{}".format(target, relative)
         return target
 
     def destination_of(self, task):
@@ -66,6 +69,23 @@ class TaskRunner:
         os.chmod(path, 0o600)
         return path
 
+    @staticmethod
+    def _strip_rsh(tokens):
+        """SSH 模式下忽略 extra_options 里手写的 -e/--rsh，避免与保存的密钥冲突。"""
+        cleaned = []
+        skip_value = False
+        for token in tokens:
+            if skip_value:
+                skip_value = False
+                continue
+            if token in ("-e", "--rsh"):
+                skip_value = True
+                continue
+            if token.startswith("--rsh="):
+                continue
+            cleaned.append(token)
+        return cleaned
+
     def command_of(self, task, password_file=None):
         command = ["rsync", "-a"]
         if task.get("compress"):
@@ -81,7 +101,18 @@ class TaskRunner:
 
         extra = str(task.get("extra_options") or "").strip()
         if extra:
-            command.extend(shlex.split(extra))
+            tokens = shlex.split(extra)
+            if task.get("mode") == "ssh":
+                tokens = self._strip_rsh(tokens)
+            command.extend(tokens)
+
+        if task.get("mode") == "ssh":
+            ssh_option = (
+                self.ssh_keys.ssh_option(task.get("ssh_key"), task.get("ssh_port", 22))
+                if self.ssh_keys
+                else "ssh"
+            )
+            command.extend(["-e", ssh_option])
 
         command.append(self.source_of(task))
         command.append(self.destination_of(task))
@@ -126,6 +157,18 @@ class TaskRunner:
             os.makedirs(destination, exist_ok=True)
             password_file = self._password_file(task)
             command = self.command_of(task, password_file)
+            if (
+                task.get("mode") == "ssh"
+                and task.get("ssh_key")
+                and self.ssh_keys
+                and not self.ssh_keys.path_of(task["ssh_key"])
+            ):
+                self._append_log(
+                    task_id,
+                    "警告：所选 SSH 密钥“{}”已不存在，本次将使用 ssh 默认密钥。\n".format(
+                        task["ssh_key"]
+                    ),
+                )
 
             started = datetime.now().isoformat(timespec="seconds")
             self._append_log(task_id, "\n===== {} 开始同步 =====\n命令: {}\n".format(started, shlex.join(command)))

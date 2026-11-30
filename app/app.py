@@ -16,6 +16,7 @@ from .auth import AdminStore
 from .db import Database
 from .rsync import TaskRunner
 from .scheduler import SyncScheduler, validate_cron
+from .ssh_keys import SSHKeyStore
 
 
 def _int(value, default):
@@ -47,10 +48,12 @@ def _form_to_task(form, sync_root):
         "schedule": (form.get("schedule") or "").strip(),
         "enabled": 1 if form.get("enabled") else 0,
         "timeout": max(_int(form.get("timeout"), 3600), 30),
+        "ssh_key": (form.get("ssh_key") or "").strip(),
+        "ssh_port": min(max(_int(form.get("ssh_port"), 22), 1), 65535),
     }
 
 
-def _validate(task):
+def _validate(task, ssh_keys=None):
     errors = []
     if not task["name"]:
         errors.append("任务名称不能为空。")
@@ -60,6 +63,9 @@ def _validate(task):
         errors.append("daemon 模式下模块名不能为空。")
     if task["mode"] == "ssh" and not task["remote_path"]:
         errors.append("SSH 模式下远程路径不能为空。")
+    if task["mode"] == "ssh" and task["ssh_key"] and ssh_keys is not None:
+        if not ssh_keys.path_of(task["ssh_key"]):
+            errors.append("所选 SSH 密钥不存在，请重新选择。")
     if not task["local_path"]:
         errors.append("本地保存目录不能为空。")
     cron_error = validate_cron(task["schedule"])
@@ -79,7 +85,8 @@ def create_app():
     sync_root = os.path.join(data_dir, "sync")
 
     db = Database(os.path.join(data_dir, "tasks.db"))
-    runner = TaskRunner(db, log_dir, secrets_dir, sync_root)
+    ssh_keys = SSHKeyStore(data_dir)
+    runner = TaskRunner(db, log_dir, secrets_dir, sync_root, ssh_keys)
     scheduler = SyncScheduler(db, runner)
     scheduler.start()
     admin = AdminStore(os.path.join(data_dir, "admin.json"))
@@ -89,6 +96,7 @@ def create_app():
         "runner": runner,
         "scheduler": scheduler,
         "sync_root": sync_root,
+        "ssh_keys": ssh_keys,
     }
     app.extensions["admin"] = admin
 
@@ -180,6 +188,31 @@ def create_app():
                 return redirect(url_for("index"))
         return render_template("account.html")
 
+    @app.route("/settings/ssh", methods=["GET", "POST"])
+    def ssh_settings():
+        if request.method == "POST":
+            if request.form.get("action") == "delete":
+                name = (request.form.get("name") or "").strip()
+                if ssh_keys.delete(name):
+                    flash("SSH 密钥“{}”已删除。".format(name), "success")
+                else:
+                    flash("SSH 密钥不存在。", "error")
+            else:
+                name = request.form.get("name") or ""
+                private_key = request.form.get("private_key") or ""
+                key, error = ssh_keys.save(name, private_key)
+                if error:
+                    flash(error, "error")
+                else:
+                    flash(
+                        "SSH 密钥“{}”已保存，指纹：{}。".format(
+                            key["name"], key["fingerprint"] or "无法识别"
+                        ),
+                        "success",
+                    )
+            return redirect(url_for("ssh_settings"))
+        return render_template("ssh_settings.html", keys=ssh_keys.list_keys())
+
     def decorated_tasks():
         tasks = db.list_tasks()
         jobs = scheduler.jobs()
@@ -210,11 +243,13 @@ def create_app():
     def new_task():
         if request.method == "POST":
             task = _form_to_task(request.form, sync_root)
-            errors = _validate(task)
+            errors = _validate(task, ssh_keys)
             if errors:
                 for error in errors:
                     flash(error, "error")
-                return render_template("task_form.html", task=task, editing=False)
+                return render_template(
+                    "task_form.html", task=task, editing=False, ssh_keys=ssh_keys.list_keys()
+                )
             created = db.create_task(task)
             scheduler.reload()
             flash("任务“{}”已创建。".format(created["name"]), "success")
@@ -229,8 +264,10 @@ def create_app():
                 "delete_extraneous": 0,
                 "enabled": 1,
                 "schedule": "",
+                "ssh_port": 22,
             },
             editing=False,
+            ssh_keys=ssh_keys.list_keys(),
         )
 
     @app.route("/task/<int:task_id>/edit", methods=["GET", "POST"])
@@ -243,20 +280,24 @@ def create_app():
             updated = _form_to_task(request.form, sync_root)
             if not request.form.get("password"):
                 updated["password"] = task["password"]
-            errors = _validate(updated)
+            errors = _validate(updated, ssh_keys)
             if errors:
                 for error in errors:
                     flash(error, "error")
                 updated["id"] = task_id
                 updated["password"] = task["password"]
-                return render_template("task_form.html", task=updated, editing=True)
+                return render_template(
+                    "task_form.html", task=updated, editing=True, ssh_keys=ssh_keys.list_keys()
+                )
             db.update_task(task_id, updated)
             scheduler.reload()
             flash("任务已更新。", "success")
             return redirect(url_for("index"))
         view = dict(task)
         view["password"] = ""
-        return render_template("task_form.html", task=view, editing=True)
+        return render_template(
+            "task_form.html", task=view, editing=True, ssh_keys=ssh_keys.list_keys()
+        )
 
     @app.route("/task/<int:task_id>/delete", methods=["POST"])
     def delete_task(task_id):

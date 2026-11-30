@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}SSH 密钥 - Rsync 同步管理{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>SSH 密钥</h1>
+    <a class="btn" href="{{ url_for('index') }}">返回任务列表</a>
+</div>
+
+<div class="card">
+    <h2 style="margin-top:0;">已保存的密钥</h2>
+    {% if keys %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>名称</th>
+                <th>指纹</th>
+                <th>保存时间</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for key in keys %}
+            <tr>
+                <td><strong>{{ key.name }}</strong><div class="muted">{{ key.filename }}</div></td>
+                <td><code>{{ key.fingerprint or '无法识别' }}</code></td>
+                <td>{{ key.created_at }}</td>
+                <td class="actions">
+                    <form method="post" action="{{ url_for('ssh_settings') }}" onsubmit="return confirm('确定删除密钥“{{ key.name }}”？使用该密钥的任务将回退到 ssh 默认密钥。');">
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="name" value="{{ key.name }}">
+                        <button class="btn btn-sm btn-danger" type="submit">删除</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="muted">尚未保存任何 SSH 私钥。可在下方粘贴私钥进行保存。</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2 style="margin-top:0;">保存私钥</h2>
+    <p class="muted">私钥将写入容器的 <code>/data/ssh/keys/</code>（权限 0600），不会在页面中再次显示。同名保存会覆盖原密钥。</p>
+    <form method="post" class="auth-form">
+        <input type="hidden" name="action" value="save">
+        <div class="field">
+            <label for="name">密钥名称 *</label>
+            <input id="name" name="name" value="" placeholder="例如：rsync-server" required>
+        </div>
+        <div class="field">
+            <label for="private_key">私钥内容 *</label>
+            <textarea id="private_key" name="private_key" spellcheck="false" autocomplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----" required></textarea>
+            <small>粘贴完整的私钥文本。定时同步请使用无口令（passphrase）的私钥，否则 SSH 会等待交互输入导致任务失败。</small>
+        </div>
+        <button class="btn btn-primary" type="submit">保存密钥</button>
+    </form>
+</div>
+
+<div class="card hint">
+    <strong>使用方式：</strong>新建或编辑 SSH 模式任务时，在“SSH 私钥”下拉框中选择此处保存的密钥，
+    并填写 SSH 端口（默认 22，若服务端为 2222 请相应修改）。保存后 rsync 会自动带上
+    <code>-e "ssh -i &lt;私钥路径&gt; -p &lt;端口&gt; ..."</code>，无需再手动填写额外参数。
+</div>
+{% endblock %}

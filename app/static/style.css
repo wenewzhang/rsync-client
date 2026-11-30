@@ -42,6 +42,7 @@ a { color: var(--primary); text-decoration: none; }
     box-shadow: 0 1px 2px rgba(0,0,0,.03);
 }
 .hint { color: #555; line-height: 2; }
+.muted code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 .hint code, table code {
     background: #eef2f6;
     padding: 2px 6px;
@@ -95,7 +96,17 @@ tr:last-child td { border-bottom: none; }
     font-size: 14px;
     font-family: inherit;
 }
-.field input:focus, .field select:focus { outline: none; border-color: var(--primary); }
+.field textarea {
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    resize: vertical;
+    min-height: 170px;
+    line-height: 1.5;
+}
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--primary); }
 .field small { color: var(--muted); margin-top: 5px; }
 .checks { flex-direction: row; gap: 24px; flex-wrap: wrap; }
 .checks label { font-weight: 400; display: flex; align-items: center; gap: 6px; }

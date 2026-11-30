@@ -20,6 +20,8 @@ TASK_FIELDS = (
     "schedule",
     "enabled",
     "timeout",
+    "ssh_key",
+    "ssh_port",
 )
 
 SCHEMA = """
@@ -40,6 +42,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     schedule          TEXT    NOT NULL DEFAULT '',
     enabled           INTEGER NOT NULL DEFAULT 1,
     timeout           INTEGER NOT NULL DEFAULT 3600,
+    ssh_key           TEXT    NOT NULL DEFAULT '',
+    ssh_port          INTEGER NOT NULL DEFAULT 22,
     last_run          TEXT,
     last_status       TEXT    NOT NULL DEFAULT 'never',
     created_at        TEXT    NOT NULL,
@@ -59,6 +63,15 @@ class Database:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with self._connection() as conn:
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    @staticmethod
+    def _migrate(conn):
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
+        if "ssh_key" not in columns:
+            conn.execute("ALTER TABLE tasks ADD COLUMN ssh_key TEXT NOT NULL DEFAULT ''")
+        if "ssh_port" not in columns:
+            conn.execute("ALTER TABLE tasks ADD COLUMN ssh_port INTEGER NOT NULL DEFAULT 22")
 
     @contextmanager
     def _connection(self):
