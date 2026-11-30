@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  rsync-client:
+    build: .
+    image: rsync-client:latest
+    container_name: rsync-client
+    restart: unless-stopped
+    ports:
+      - "8081:5000"
+    environment:
+      TZ: Asia/Shanghai
+      DATA_DIR: /data
+      SECRET_KEY: change-me-in-production
+    volumes:
+      - ./data:/data

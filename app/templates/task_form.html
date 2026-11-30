@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑任务' if editing else '新建任务' }} - Rsync 同步管理{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>{{ '编辑任务' if editing else '新建任务' }}</h1>
+    <a class="btn" href="{{ url_for('index') }}">返回列表</a>
+</div>
+
+<div class="card">
+<form method="post" class="form-grid">
+    <div class="field full">
+        <label for="name">任务名称 *</label>
+        <input id="name" name="name" value="{{ task.name or '' }}" required>
+    </div>
+
+    <div class="field">
+        <label for="mode">同步模式</label>
+        <select id="mode" name="mode">
+            <option value="daemon" {% if task.mode == 'daemon' %}selected{% endif %}>Rsync Daemon (rsync://)</option>
+            <option value="ssh" {% if task.mode == 'ssh' %}selected{% endif %}>SSH (需配置密钥)</option>
+        </select>
+    </div>
+    <div class="field">
+        <label for="schedule">定时计划 (Cron)</label>
+        <input id="schedule" name="schedule" value="{{ task.schedule or '' }}" placeholder="0 2 * * *">
+        <small>5 段格式：分 时 日 月 星期；留空为仅手动执行</small>
+    </div>
+
+    <div class="field">
+        <label for="host">远程主机 *</label>
+        <input id="host" name="host" value="{{ task.host or '' }}" placeholder="192.168.1.10" required>
+    </div>
+    <div class="field">
+        <label for="port">端口 (Daemon)</label>
+        <input id="port" name="port" type="number" value="{{ task.port or 873 }}">
+    </div>
+    <div class="field">
+        <label for="module">模块名 (Daemon) *</label>
+        <input id="module" name="module" value="{{ task.module or '' }}" placeholder="share">
+    </div>
+    <div class="field">
+        <label for="remote_path">远程路径</label>
+        <input id="remote_path" name="remote_path" value="{{ task.remote_path or '' }}" placeholder="模块内子目录 / SSH 绝对路径">
+    </div>
+    <div class="field">
+        <label for="username">用户名</label>
+        <input id="username" name="username" value="{{ task.username or '' }}" autocomplete="off">
+    </div>
+    <div class="field">
+        <label for="password">密码 (Daemon)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" placeholder="{{ '留空则不修改' if editing else '可留空（匿名）' }}">
+    </div>
+
+    <div class="field full">
+        <label for="local_path">本地保存目录</label>
+        <input id="local_path" name="local_path" value="{{ task.local_path or '' }}" placeholder="/data/sync/mydata">
+        <small>容器内路径，需通过卷映射到宿主机；留空则自动生成</small>
+    </div>
+    <div class="field full">
+        <label for="extra_options">额外 rsync 参数</label>
+        <input id="extra_options" name="extra_options" value="{{ task.extra_options or '' }}" placeholder="--exclude=*.tmp --bwlimit=1000">
+    </div>
+    <div class="field">
+        <label for="timeout">超时（秒）</label>
+        <input id="timeout" name="timeout" type="number" value="{{ task.timeout or 3600 }}">
+    </div>
+
+    <div class="field full checks">
+        <label><input type="checkbox" name="compress" value="1" {% if task.compress %}checked{% endif %}> 启用压缩</label>
+        <label><input type="checkbox" name="delete_extraneous" value="1" {% if task.delete_extraneous %}checked{% endif %}> 删除目标端多余文件 (--delete)</label>
+        <label><input type="checkbox" name="enabled" value="1" {% if task.enabled or not editing %}checked{% endif %}> 启用任务</label>
+    </div>
+
+    <div class="field full actions">
+        <button class="btn btn-primary" type="submit">保存</button>
+        <a class="btn" href="{{ url_for('index') }}">取消</a>
+    </div>
+</form>
+</div>
+{% endblock %}

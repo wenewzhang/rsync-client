@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}任务列表 - Rsync 同步管理{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>同步任务</h1>
+    <a class="btn btn-primary" href="{{ url_for('new_task') }}">+ 新建任务</a>
+</div>
+
+<div class="card hint">
+    <strong>Cron 示例：</strong>
+    <code>*/5 * * * *</code> 每 5 分钟 ·
+    <code>0 2 * * *</code> 每天 02:00 ·
+    <code>0 */6 * * *</code> 每 6 小时 ·
+    <code>0 3 * * 1</code> 每周一 03:00 ·
+    留空表示仅手动执行。
+</div>
+
+{% if tasks %}
+<div class="card table-wrap">
+<table>
+    <thead>
+    <tr>
+        <th>任务</th>
+        <th>同步源 → 目标</th>
+        <th>计划</th>
+        <th>状态</th>
+        <th>下次运行</th>
+        <th>操作</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for task in tasks %}
+    <tr>
+        <td>
+            <strong>{{ task.name }}</strong>
+            <div class="muted">{{ 'Daemon' if task.mode == 'daemon' else 'SSH' }}#{{ task.id }}</div>
+        </td>
+        <td class="path-cell">
+            {% if task.mode == 'daemon' %}
+                {{ task.username or '匿名' }}@{{ task.host }}::{{ task.module }}{% if task.remote_path %}/{{ task.remote_path }}{% endif %}
+            {% else %}
+                {{ task.username or '当前用户' }}@{{ task.host }}:{{ task.remote_path }}
+            {% endif %}
+            <div class="muted">→ {{ task.local_path }}</div>
+        </td>
+        <td><code>{{ task.schedule or '手动' }}</code></td>
+        <td>
+            {% if task.running %}
+                <span class="badge badge-run">运行中</span>
+            {% elif not task.enabled %}
+                <span class="badge badge-off">已停用</span>
+            {% elif task.last_status == 'success' %}
+                <span class="badge badge-ok">成功</span>
+            {% elif task.last_status == 'failed' %}
+                <span class="badge badge-bad">失败</span>
+            {% else %}
+                <span class="badge badge-idle">未运行</span>
+            {% endif %}
+            {% if task.last_run %}<div class="muted">{{ task.last_run }}</div>{% endif %}
+        </td>
+        <td>{{ task.next_run or '-' }}</td>
+        <td class="actions">
+            <form method="post" action="{{ url_for('run_task', task_id=task.id) }}">
+                <button class="btn btn-sm btn-primary" type="submit">立即同步</button>
+            </form>
+            <a class="btn btn-sm" href="{{ url_for('task_logs', task_id=task.id) }}">日志</a>
+            <a class="btn btn-sm" href="{{ url_for('edit_task', task_id=task.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('toggle_task', task_id=task.id) }}">
+                <button class="btn btn-sm" type="submit">{{ '停用' if task.enabled else '启用' }}</button>
+            </form>
+            <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('确定删除该任务？');">
+                <button class="btn btn-sm btn-danger" type="submit">删除</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="card empty">
+    <p>还没有同步任务，点击右上角“新建任务”开始。</p>
+</div>
+{% endif %}
+{% endblock %}

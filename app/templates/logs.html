@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}日志 - {{ task.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>同步日志：{{ task.name }}</h1>
+    <div class="head-actions">
+        <a class="btn" href="{{ url_for('index') }}">返回列表</a>
+        <form method="post" action="{{ url_for('clear_logs', task_id=task.id) }}" onsubmit="return confirm('确定清空日志？');">
+            <button class="btn btn-danger" type="submit">清空日志</button>
+        </form>
+    </div>
+</div>
+<div class="card">
+    <pre class="log">{{ content }}</pre>
+</div>
+{% endblock %}
