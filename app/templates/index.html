@@ -33,7 +33,7 @@
     <tr>
         <td>
             <strong>{{ task.name }}</strong>
-            <div class="muted">{{ 'Daemon' if task.mode == 'daemon' else 'SSH' }}#{{ task.id }}</div>
+            <div class="muted">{{ 'Daemon' if task.mode == 'daemon' else 'SSH' }} · {{ t('index.auth_password') if task.mode == 'daemon' or task.auth_method == 'password' else t('index.auth_key') }} #{{ task.id }}</div>
         </td>
         <td class="path-cell">
             {% if task.mode == 'daemon' %}

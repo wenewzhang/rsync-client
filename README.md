@@ -9,7 +9,8 @@
 - 每个任务可配置 Cron 定时计划，由内置调度器自动执行
 - 每次同步的命令与输出写入日志文件，可在 WebUI 在线查看 / 清空
 - 支持 rsync daemon（`rsync://`）与 rsync over SSH 两种模式
-- 可在 WebUI 中保存 SSH 私钥（0600 权限），SSH 模式任务自动带上 `-i` 与端口参数
+- SSH 模式任务可在 WebUI 中选择认证方式：输入密码，或选择已保存的 SSH 私钥
+- 可在 WebUI 中保存 SSH 私钥（0600 权限），选择密钥认证时自动带上 `-i` 与端口参数
 - WebUI 支持中文 / 英文切换（右上角“中文 / English”按钮，选择保存在浏览器会话及 `data/lang.json` 中，重启后保留）
 
 ## 快速开始
@@ -91,19 +92,34 @@ rsync -a --compress --port=873 --password-file=/data/secrets/task-1.pass \
 
 ### 方式二：rsync over SSH
 
+SSH 模式下可在任务表单中选择**认证方式**：输入密码，或使用已保存的私钥。
+
 私钥可以直接在 WebUI 中保存，无需再手动复制密钥文件到挂载目录：
 
 1. 从 rsync-server WebUI 下载私钥（`.key` 文件）。
 2. 在客户端 WebUI 顶部导航进入 **SSH 密钥** → 填写名称并粘贴完整私钥文本 → 保存。
    私钥以 0600 权限写入 `/data/ssh/keys/`，页面只显示名称和指纹，不会再次回显私钥内容。
    定时同步请使用**无口令（passphrase）**的私钥，否则 SSH 会等待交互输入导致任务失败。
-3. 新建任务，同步模式选 **SSH**，填写远程主机、用户名、远程路径（如 `/data/`），
-   在 **SSH 私钥** 中选择刚保存的密钥，并填写 **SSH 端口**（rsync-server 默认为 `2222`，普通 SSH 为 `22`）。
-4. 保存后无需在“额外 rsync 参数”中手写 `-e`，客户端会自动生成类似下面的命令：
+3. 新建任务，同步模式选 **SSH**，填写远程主机、用户名、远程路径（如 `/data/`）和 **SSH 端口**
+   （rsync-server 默认为 `2222`，普通 SSH 为 `22`），然后在“认证方式”中选择：
+   - **选择已保存的密钥**：在 **SSH 私钥** 中选择刚保存的密钥；留空则使用 ssh 默认密钥。
+   - **输入密码**：在密码框中填写 SSH 登录密码。镜像已安装 `sshpass`，密码通过 `SSHPASS` 环境变量传递，
+     不会出现在命令行或日志中；服务端需允许密码登录。
+4. 保存后无需在“额外 rsync 参数”中手写 `-e`，客户端会自动生成类似下面的命令。
+
+密钥认证：
 
 ```bash
 rsync -a --compress --timeout=3600 \
   -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 2222 -i /data/ssh/keys/<密钥文件>" \
+  user@192.168.1.10:/data/ /data/sync/shared
+```
+
+密码认证：
+
+```bash
+rsync -a --compress --timeout=3600 \
+  -e "sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -p 2222" \
   user@192.168.1.10:/data/ /data/sync/shared
 ```
 

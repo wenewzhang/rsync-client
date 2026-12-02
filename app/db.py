@@ -7,6 +7,7 @@ from datetime import datetime
 TASK_FIELDS = (
     "name",
     "mode",
+    "auth_method",
     "host",
     "port",
     "module",
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     name              TEXT    NOT NULL,
     mode              TEXT    NOT NULL DEFAULT 'daemon',
+    auth_method       TEXT    NOT NULL DEFAULT 'password',
     host              TEXT    NOT NULL DEFAULT '',
     port              INTEGER NOT NULL DEFAULT 873,
     module            TEXT    NOT NULL DEFAULT '',
@@ -72,6 +74,10 @@ class Database:
             conn.execute("ALTER TABLE tasks ADD COLUMN ssh_key TEXT NOT NULL DEFAULT ''")
         if "ssh_port" not in columns:
             conn.execute("ALTER TABLE tasks ADD COLUMN ssh_port INTEGER NOT NULL DEFAULT 22")
+        if "auth_method" not in columns:
+            conn.execute("ALTER TABLE tasks ADD COLUMN auth_method TEXT NOT NULL DEFAULT 'password'")
+            # 已有的 SSH 任务保持原来的密钥认证行为
+            conn.execute("UPDATE tasks SET auth_method = 'key' WHERE mode = 'ssh'")
 
     @contextmanager
     def _connection(self):

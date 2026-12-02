@@ -167,3 +167,26 @@ class SSHKeyStore:
             if path:
                 parts.extend(["-i", shlex.quote(path)])
         return " ".join(parts)
+
+    @staticmethod
+    def ssh_password_option(port=22):
+        """密码认证用的 ssh 命令：sshpass 从 SSHPASS 环境变量读取密码。
+
+        密码不出现在命令行中，因此不会被 rsync 日志或进程列表记录。
+        """
+        parts = [
+            "sshpass", "-e", "ssh",
+            "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "LogLevel=ERROR",
+            "-o", "PreferredAuthentications=password",
+            "-o", "PubkeyAuthentication=no",
+            "-o", "NumberOfPasswordPrompts=1",
+        ]
+        try:
+            port = int(port)
+        except (TypeError, ValueError):
+            port = 22
+        if port > 0:
+            parts.extend(["-p", str(port)])
+        return " ".join(parts)

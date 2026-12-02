@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from .i18n import t
+from .ssh_keys import SSHKeyStore
 
 
 class TaskRunner:
@@ -61,8 +62,20 @@ class TaskRunner:
             path = os.path.join(self.sync_root, "task-{}".format(task["id"]))
         return path
 
+    @staticmethod
+    def _auth_method(task):
+        """返回任务使用的认证方式：password 或 key。"""
+        method = str(task.get("auth_method") or "").strip()
+        if method in ("password", "key"):
+            return method
+        # 兼容旧任务：SSH 且选过密钥的任务继续使用密钥认证
+        if task.get("mode") == "ssh" and task.get("ssh_key"):
+            return "key"
+        return "password"
+
     def _password_file(self, task):
         password = task.get("password") or ""
+        # daemon 模式用 rsync 的 --password-file；SSH 密码经 SSHPASS 环境变量传递，不落盘
         if task.get("mode") == "ssh" or not password:
             return None
         path = os.path.join(self.secrets_dir, "task-{}.pass".format(task["id"]))
@@ -109,11 +122,14 @@ class TaskRunner:
             command.extend(tokens)
 
         if task.get("mode") == "ssh":
-            ssh_option = (
-                self.ssh_keys.ssh_option(task.get("ssh_key"), task.get("ssh_port", 22))
-                if self.ssh_keys
-                else "ssh"
-            )
+            if self._auth_method(task) == "key":
+                ssh_option = (
+                    self.ssh_keys.ssh_option(task.get("ssh_key"), task.get("ssh_port", 22))
+                    if self.ssh_keys
+                    else "ssh"
+                )
+            else:
+                ssh_option = SSHKeyStore.ssh_password_option(task.get("ssh_port", 22))
             command.extend(["-e", ssh_option])
 
         command.append(self.source_of(task))
@@ -157,10 +173,12 @@ class TaskRunner:
         try:
             destination = self.destination_of(task)
             os.makedirs(destination, exist_ok=True)
+            auth_method = self._auth_method(task)
             password_file = self._password_file(task)
             command = self.command_of(task, password_file)
             if (
                 task.get("mode") == "ssh"
+                and auth_method == "key"
                 and task.get("ssh_key")
                 and self.ssh_keys
                 and not self.ssh_keys.path_of(task["ssh_key"])
@@ -176,6 +194,10 @@ class TaskRunner:
                 "\n" + t("log.start", time=started, command=shlex.join(command)) + "\n",
             )
 
+            env = None
+            if task.get("mode") == "ssh" and auth_method == "password":
+                env = os.environ.copy()
+                env["SSHPASS"] = task.get("password") or ""
             completed = subprocess.run(
                 command,
                 stdout=subprocess.PIPE,
@@ -183,6 +205,7 @@ class TaskRunner:
                 text=True,
                 timeout=max(int(task.get("timeout") or 3600), 30),
                 errors="replace",
+                env=env,
             )
             output = completed.stdout or ""
             code = completed.returncode

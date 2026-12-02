@@ -46,11 +46,20 @@
         <label for="username">{{ t('task.username') }}</label>
         <input id="username" name="username" value="{{ task.username or '' }}" autocomplete="off">
     </div>
-    <div class="field mode-daemon">
+    <div class="field full mode-ssh">
+        <label>{{ t('task.auth_method') }}</label>
+        <div class="radio-row">
+            <label><input type="radio" name="auth_method" value="password" {% if task.auth_method == 'password' %}checked{% endif %}> {{ t('task.auth_password') }}</label>
+            <label><input type="radio" name="auth_method" value="key" {% if task.auth_method != 'password' %}checked{% endif %}> {{ t('task.auth_key') }}</label>
+        </div>
+        <small>{{ t('task.auth_hint') }}</small>
+    </div>
+    <div class="field mode-daemon auth-password">
         <label for="password">{{ t('task.password') }}</label>
         <input id="password" name="password" type="password" autocomplete="new-password" placeholder="{{ t('task.password_keep') if editing else t('task.password_optional') }}">
+        <small class="mode-ssh">{{ t('task.ssh_password_hint') }}</small>
     </div>
-    <div class="field mode-ssh">
+    <div class="field mode-ssh auth-key">
         <label for="ssh_key">{{ t('task.ssh_key') }}</label>
         <select id="ssh_key" name="ssh_key">
             <option value="">{{ t('task.ssh_key_default') }}</option>
@@ -60,7 +69,7 @@
         </select>
         <small>{{ t('task.ssh_key_hint') }}</small>
     </div>
-    <div class="field mode-ssh">
+    <div class="field mode-ssh auth-key">
         <label for="ssh_port">{{ t('task.ssh_port') }}</label>
         <input id="ssh_port" name="ssh_port" type="number" value="{{ task.ssh_port or 22 }}">
     </div>
@@ -95,6 +104,23 @@
 <script>
 (function () {
     var mode = document.getElementById('mode');
+
+    function selectedAuth() {
+        var checked = document.querySelector('input[name="auth_method"]:checked');
+        return checked ? checked.value : 'key';
+    }
+
+    function applyAuth() {
+        if (mode.value !== 'ssh') return;
+        var password = selectedAuth() === 'password';
+        document.querySelectorAll('.auth-password').forEach(function (el) {
+            el.style.display = password ? '' : 'none';
+        });
+        document.querySelectorAll('.auth-key').forEach(function (el) {
+            el.style.display = password ? 'none' : '';
+        });
+    }
+
     function applyMode() {
         var ssh = mode.value === 'ssh';
         document.querySelectorAll('.mode-ssh').forEach(function (el) {
@@ -103,8 +129,13 @@
         document.querySelectorAll('.mode-daemon').forEach(function (el) {
             el.style.display = ssh ? 'none' : '';
         });
+        applyAuth();
     }
+
     mode.addEventListener('change', applyMode);
+    document.querySelectorAll('input[name="auth_method"]').forEach(function (el) {
+        el.addEventListener('change', applyAuth);
+    });
     applyMode();
 })();
 </script>

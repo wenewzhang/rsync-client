@@ -12,6 +12,7 @@ RUN apt-get update \
         tzdata \
         rsync \
         openssh-client \
+        sshpass \
         python3 \
         python3-pip \
         python3-venv \

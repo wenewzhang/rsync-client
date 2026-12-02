@@ -51,9 +51,16 @@ def _form_to_task(form, sync_root):
     if not local_path:
         slug = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_") or "task"
         local_path = os.path.join(sync_root, slug)
+    mode = form.get("mode") if form.get("mode") in ("daemon", "ssh") else "daemon"
+    auth_method = form.get("auth_method")
+    if auth_method not in ("password", "key"):
+        auth_method = "key" if mode == "ssh" else "password"
+    if mode == "daemon":
+        auth_method = "password"  # rsync daemon 协议只支持密码认证
     return {
         "name": name,
-        "mode": form.get("mode") if form.get("mode") in ("daemon", "ssh") else "daemon",
+        "mode": mode,
+        "auth_method": auth_method,
         "host": (form.get("host") or "").strip(),
         "port": _int(form.get("port"), 873),
         "module": (form.get("module") or "").strip().strip("/"),
@@ -82,9 +89,11 @@ def _validate(task, ssh_keys=None):
         errors.append(t("flash.module_required"))
     if task["mode"] == "ssh" and not task["remote_path"]:
         errors.append(t("flash.remote_path_required"))
-    if task["mode"] == "ssh" and task["ssh_key"] and ssh_keys is not None:
-        if not ssh_keys.path_of(task["ssh_key"]):
+    if task["mode"] == "ssh" and task["auth_method"] == "key":
+        if task["ssh_key"] and ssh_keys is not None and not ssh_keys.path_of(task["ssh_key"]):
             errors.append(t("flash.ssh_key_missing"))
+    if task["mode"] == "ssh" and task["auth_method"] == "password" and not task["password"]:
+        errors.append(t("flash.ssh_password_required"))
     if not task["local_path"]:
         errors.append(t("flash.local_path_required"))
     cron_error = validate_cron(task["schedule"])
@@ -301,6 +310,7 @@ def create_app():
             "task_form.html",
             task={
                 "mode": "daemon",
+                "auth_method": "key",
                 "port": 873,
                 "timeout": 3600,
                 "compress": 1,
