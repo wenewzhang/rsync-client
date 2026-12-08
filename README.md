@@ -22,6 +22,18 @@ docker compose up -d --build
 浏览器打开 `http://<主机>:8081`。首次访问会进入“首次设置”页面，创建管理员账号后即登录；
 之后访问需使用管理员用户名 / 密码登录。登录后可点击“新建任务”添加同步任务。
 
+在 Onenas 的 Container Manager 中创建容器的示例（容器名称、端口与数据目录按实际情况填写）：
+
+![在 Onenas 中创建 rsync-client 容器](images/create-rsync-client-docker-on-onenas.webp)
+
+任务列表页：可查看每个任务的最近执行状态、下次运行时间，以及“立即同步 / 日志 / 编辑 / 删除”等操作：
+
+![rsync-client 任务列表](images/rsync-client-tasks.webp)
+
+任务设置页：配置同步模式（Daemon / SSH）、远程地址、认证方式与 Cron 定时计划：
+
+![rsync-client 任务设置](images/rsync-client-setting.webp)
+
 端口与数据目录在 `docker-compose.yml` 中定义：
 
 ```yaml
